@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2D / 3D Player App (Direct Live)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card2: #1e293b;
+      --gold: #f59e0b;
+      --gold-light: #fcd34d;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 84px; max-width: 480px; margin: 0 auto; min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 20; background: rgba(11,17,32,0.95); backdrop-filter: blur(8px); padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-size: 17px; font-weight: 800; color: var(--gold); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .conn-status { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+    .conn-online { background: rgba(16,185,129,0.2); color: var(--green); }
+    .conn-offline { background: rgba(239,68,68,0.2); color: var(--red); }
+    .balance-box { background: var(--card2); border: 1px solid var(--gold); border-radius: 12px; padding: 6px 12px; text-align: right; }
+    .balance-label { font-size: 10px; color: var(--muted); }
+    .balance-val { font-size: 15px; font-weight: 800; color: var(--gold-light); }
+    .container { padding: 14px; }
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: var(--gold-light); display: flex; justify-content: space-between; align-items: center; }
+    .mode-switch { display: flex; gap: 8px; margin-bottom: 12px; }
+    .btn { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-gold { background: var(--gold); color: #0b1120; }
+    .btn-green { background: var(--green); color: #0b1120; }
+    .btn-outline { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+    .mode-btn { flex: 1; background: var(--card2); color: var(--muted); border: 1px solid var(--border); }
+    .mode-btn.active { background: var(--gold); color: #0b1120; border-color: var(--gold); }
+    .num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: 290px; overflow-y: auto; }
+    .num-btn { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 0; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .num-btn.selected { background: var(--gold); color: #0b1120; border-color: var(--gold-light); }
+    .num-btn.locked { background: rgba(239,68,68,0.18); color: #fca5a5; border-color: var(--red); cursor: not-allowed; }
+    .quick-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    input, select { width: 100%; background: var(--card2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 10px; }
+    .live-banner { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid var(--gold); border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 14px; }
+    .live-num { font-size: 48px; font-weight: 900; color: var(--gold-light); line-height: 1.1; }
+    .live-meta { display: flex; justify-content: space-around; margin-top: 10px; font-size: 13px; color: var(--muted); }
+    .live-meta strong { color: var(--green); display: block; font-size: 15px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge-win { background: rgba(16,185,129,0.2); color: var(--green); }
+    .badge-pending { background: rgba(245,158,11,0.2); color: var(--gold-light); }
+    .badge-lose { background: rgba(239,68,68,0.2); color: var(--red); }
+    .badge-blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
+    .list-item { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+    .agent-box { background: rgba(59,130,246,0.12); border: 1px dashed var(--blue); border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 13px; }
+    .res-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .res-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px; text-align: center; }
+    .res-pill span { display: block; font-size: 10px; color: var(--muted); }
+    .res-pill strong { font-size: 16px; color: var(--gold-light); }
+    .quick-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; }
+    .quick-nav a { color: var(--gold-light); text-decoration: none; font-weight: 700; }
+    nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: rgba(17,24,39,0.98); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px 12px; z-index: 30; }
+    .nav-btn { background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; flex: 1; }
+    .nav-btn.active { color: var(--gold); }
+    .nav-icon { font-size: 20px; }
+    .toast { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); background: var(--green); color: #0b1120; padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; display: none; z-index: 50; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <header>
+    <div>
+      <div class="brand">2D / 3D PLAYER <span id="connStatus" class="conn-status conn-offline">ချိတ်ဆက်နေသည်...</span></div>
+      <div style="font-size:11px;color:var(--muted);" id="playerIdentityLabel">ထိုးသား အကောင့်</div>
+    </div>
+    <div class="balance-box">
+      <div class="balance-label">လက်ကျန်ငွေ</div>
+      <div class="balance-val" id="balanceDisplay">0 MMK</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="quick-nav">
+      <a href="index.html">← ပင်မစာမျက်နှာ</a>
+      <a href="admin.html">🛡️ Admin Panel သို့</a>
+    </div>
+
+    <div class="card" style="padding:10px 12px;">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">ထိုးသား အကောင့် (အမည် + ဖုန်းနံပါတ်)</div>
+      <div class="row" style="gap:6px;">
+        <input type="text" id="playerNameInput" style="margin-bottom:0;flex:1;" placeholder="ထိုးသား အမည်" />
+        <input type="text" id="playerPhoneInput" style="margin-bottom:0;flex:1;" placeholder="09xxxxxxxxx" />
+        <button type="button" class="btn btn-gold btn-sm" onclick="switchPlayerProfile()">ဝင်မည်</button>
+      </div>
+    </div>
+
+    <section id="tab-bet" class="tab-page active">
+      <div class="mode-switch">
+        <button type="button" class="btn mode-btn active" id="mode2D" onclick="setMode('2D')">2D (85 ဆ)</button>
+        <button type="button" class="btn mode-btn" id="mode3D" onclick="setMode('3D')">3D (500 ဆ)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="gridTitle">2D ဂဏန်းရွေးရန် (00 - 99)</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearSelection()">ရှင်းမည်</button>
+        </div>
+        <div id="search3DBox" style="display:none;margin-bottom:8px;">
+          <input type="text" id="input3D" maxlength="3" placeholder="3D ဂဏန်း ရိုက်ထည့်ပါ (ဥပမာ - 123)" oninput="renderGrid()" />
+        </div>
+        <div class="num-grid" id="numGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ထိုးကြေး သတ်မှတ်ရန်</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">
+          ရွေးထားသော ဂဏန်း (<span id="selectedCount">0</span> ကွက်): <strong id="selectedList" style="color:var(--gold-light);">မရွေးရသေးပါ</strong>
+        </div>
+        <div class="quick-row">
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuickAmount(500)">500</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuickAmount(1000)">1,000</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuickAmount(5000)">5,000</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuickAmount(10000)">10,000</button>
+        </div>
+        <input type="number" id="betAmount" placeholder="တစ်ကွက်ထိုးကြေး (MMK)" value="1000" min="100" step="100" oninput="updateSelectedText()" />
+        <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+          စုစုပေါင်း ထိုးကြေး: <strong id="totalBetAmount" style="color:var(--green);">0 MMK</strong>
+        </div>
+        <button type="button" class="btn btn-gold btn-block" id="btnPlaceBet" onclick="placeBet()">ထိုးမည် (Confirm Bet)</button>
+      </div>
+    </section>
+
+    <section id="tab-live" class="tab-page">
+      <div class="live-banner">
+        <div style="font-size:12px;color:var(--green);font-weight:700;margin-bottom:4px;">● LIVE OFFICIAL RESULT BOARD</div>
+        <div class="live-num" id="live2DNum">47</div>
+        <div class="live-meta">
+          <div>SET<strong id="liveSet">1,428.54</strong></div>
+          <div>Value<strong id="liveVal">32,147.80</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ယနေ့ ထွက်ဂဏန်းများ (2D)</div>
+        <div class="row list-item"><span>မနက်ပိုင်း (12:01 PM)</span><strong style="color:var(--gold-light);font-size:18px;" id="res1201">47</strong></div>
+        <div class="row list-item"><span>ညနေပိုင်း (4:31 PM)</span><strong style="color:var(--gold-light);font-size:18px;" id="res1631">82</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ထိုင်းထီ ပထမဆု (3D)</div>
+        <div style="text-align:center;padding:8px 0;">
+          <div style="font-size:12px;color:var(--muted);">၁ ရက် / ၁၆ ရက် ပထမဆု (၆ လုံး)</div>
+          <div style="font-size:32px;font-weight:900;letter-spacing:4px;color:var(--gold-light);" id="res3DFull">519<span style="color:var(--green);">384</span></div>
+          <div style="font-size:13px;margin-top:4px;">3D ပေါက်ဂဏန်း: <strong style="color:var(--green);" id="res3DLast">384</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>ထွက်ဂဏန်းမှတ်တမ်း (ရက်စွဲအလိုက်)</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearResultFilter()">အကုန်ပြမည်</button>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="date" id="resultDateFilter" style="margin-bottom:0;flex:1;" onchange="renderResultHistory()" />
+        </div>
+        <div id="resultHistoryList"></div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="tab-page">
+      <div class="card">
+        <div class="card-title">
+          <span>ကျွန်ုပ်၏ ထိုးမှတ်တမ်း & ဆုငွေထုတ်ယူရန်</span>
+          <button type="button" class="btn btn-green btn-sm" onclick="claimAllPrizes()">ဆုငွေအကုန်ထုတ်</button>
+        </div>
+        <div id="betHistoryList"></div>
+      </div>
+    </section>
+
+    <section id="tab-wallet" class="tab-page">
+      <div class="card">
+        <div class="card-title">ငွေသွင်း / ငွေထုတ် တောင်းဆိုရန်</div>
+        <div class="agent-box">
+          <div><strong>ဒိုင်းအကောင့်အမည်:</strong> Aung Pyae Phyo</div>
+          <div class="row" style="margin-top:4px;">
+            <span><strong>ဖုန်းနံပါတ်:</strong> 09676740971</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyPhone()">Copy</button>
+          </div>
+        </div>
+        <select id="walletMethod">
+          <option value="KPay">KBZPay (KPay)</option>
+          <option value="Wave Pay">Wave Pay</option>
+        </select>
+        <input type="text" id="walletPhone" placeholder="ငွေလွှဲ / ငွေထုတ်မည့် ဖုန်းနံပါတ်" />
+        <input type="number" id="walletAmount" placeholder="ပမာဏ (MMK)" min="1000" step="1000" />
+        <div class="row">
+          <button type="button" class="btn btn-green btn-block" onclick="submitWallet('deposit')">ငွေသွင်းတောင်းဆိုမည်</button>
+          <button type="button" class="btn btn-gold btn-block" onclick="submitWallet('withdraw')">ငွေထုတ်တောင်းဆိုမည်</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ကျွန်ုပ်၏ ငွေစာရင်းမှတ်တမ်း</div>
+        <div id="walletHistoryList"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button type="button" class="nav-btn active" onclick="switchTab('bet', this)"><span class="nav-icon">🎯</span>ထိုးမည်</button>
+    <button type="button" class="nav-btn" onclick="switchTab('live', this)"><span class="nav-icon">📡</span>ပေါက်ဂဏန်း</button>
+    <button type="button" class="nav-btn" onclick="switchTab('history', this)"><span class="nav-icon">📜</span>မှတ်တမ်း</button>
+    <button type="button" class="nav-btn" onclick="switchTab('wallet', this)"><span class="nav-icon">💰</span>ပိုက်ဆံအိတ်</button>
+  </nav>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAkEdcSTquOSa2ljlYofzveEvkHin3LM6k",
+      authDomain: "d3d-b39ab.firebaseapp.com",
+      databaseURL: "https://d3d-b39ab-default-rtdb.firebaseio.com",
+      projectId: "d3d-b39ab",
+      storageBucket: "d3d-b39ab.firebasestorage.app",
+      messagingSenderId: "71944396676",
+      appId: "1:71944396676:web:dca2e00ad684b9425487d1",
+      measurementId: "G-1M06LJ503C"
+    };
+
+    const AGENT_ACCOUNT = { name: 'Aung Pyae Phyo', phone: '09676740971' };
+    const LOCAL_KEY = 'dai_2d3d_system_live_v1';
+    const PLAYER_KEY = 'dai_active_player_live_v1';
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function makePlayer(name, phone) {
+      return { id: phone, name: name || 'ထိုးသား', phone, balance: 1000 };
+    }
+
+    function defaultSystem() {
+      const p1 = makePlayer('ကိုမောင်မောင်', '09111222333');
+      return {
+        perNumberLimit2D: 50000,
+        perNumberLimit3D: 20000,
+        lockedNums: [],
+        players: { [p1.id]: p1 },
+        bets: [],
+        walletLogs: [],
+        resultHistory: [
+          { date: todayISO(), res1201: '47', res1631: '82', res3D: '384' }
+        ],
+        res1201: '47',
+        res1631: '82',
+        last2D: '82',
+        last3D: '384',
+        full3D: '519384',
+        liveSet: '1,428.54',
+        liveVal: '32,147.80'
+      };
+    }
+
+    let sys = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || defaultSystem();
+    let activePhone = localStorage.getItem(PLAYER_KEY) || '09111222333';
+    if (!sys.players[activePhone]) sys.players[activePhone] = makePlayer('ထိုးသား', activePhone);
+
+    let mode = '2D';
+    let selectedNums = [];
+    let toastTimer = null;
+    let dbRef = null;
+    let isOnline = false;
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      dbRef = ref(db, 'dai2d3d_system');
+      onValue(dbRef, (snap) => {
+        isOnline = true;
+        updateConnBadge();
+        if (snap.exists()) {
+          const val = snap.val();
+          sys = { ...defaultSystem(), ...val };
+          sys.players = sys.players || {};
+          sys.bets = Array.isArray(sys.bets) ? sys.bets : Object.values(sys.bets || {});
+          sys.walletLogs = Array.isArray(sys.walletLogs) ? sys.walletLogs : Object.values(sys.walletLogs || {});
+          sys.resultHistory = Array.isArray(sys.resultHistory) ? sys.resultHistory : Object.values(sys.resultHistory || {});
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(sys));
+          renderAll();
+        } else {
+          set(dbRef, sys).catch(() => {});
+          renderAll();
+        }
+      }, () => {
+        isOnline = false;
+        updateConnBadge();
+      });
+    } catch (e) {
+      isOnline = false;
+      updateConnBadge();
+    }
+
+    function updateConnBadge() {
+      const el = document.getElementById('connStatus');
+      if (isOnline) {
+        el.textContent = 'LIVE SYNC';
+        el.className = 'conn-status conn-online';
+      } else {
+        el.textContent = 'OFFLINE';
+        el.className = 'conn-status conn-offline';
+      }
+    }
+
+    function persistSystem() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(sys));
+      localStorage.setItem(PLAYER_KEY, activePhone);
+      if (dbRef) {
+        set(dbRef, sys).catch(() => {});
+      }
+    }
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = isErr ? '#ef4444' : '#10b981';
+      el.style.color = isErr ? '#fff' : '#0b1120';
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
+    }
+
+    function getCurrentPlayer() {
+      if (!sys.players[activePhone]) sys.players[activePhone] = makePlayer('ထိုးသား', activePhone);
+      return sys.players[activePhone];
+    }
+
+    window.switchPlayerProfile = function() {
+      const name = (document.getElementById('playerNameInput').value || '').trim() || 'ထိုးသား';
+      const phone = (document.getElementById('playerPhoneInput').value || '').trim();
+      if (!phone || phone.length < 7) return showToast('မှန်ကန်သော ဖုန်းနံပါတ် ထည့်ပါ', true);
+      activePhone = phone;
+      if (!sys.players[phone]) sys.players[phone] = makePlayer(name, phone);
+      else sys.players[phone].name = name;
+      selectedNums = [];
+      persistSystem();
+      renderAll();
+      showToast(`${name} (${phone}) အကောင့်သို့ ဝင်ပြီးပါပြီ`);
+    };
+
+    function renderAll() {
+      const p = getCurrentPlayer();
+      document.getElementById('playerNameInput').value = p.name;
+      document.getElementById('playerPhoneInput').value = p.phone;
+      document.getElementById('playerIdentityLabel').textContent = `${p.name} (${p.phone})`;
+      document.getElementById('balanceDisplay').textContent = (p.balance || 0).toLocaleString() + ' MMK';
+
+      document.getElementById('res1201').textContent = sys.res1201 || '47';
+      document.getElementById('res1631').textContent = sys.res1631 || '82';
+      document.getElementById('live2DNum').textContent = sys.last2D || sys.res1631 || '82';
+      document.getElementById('liveSet').textContent = sys.liveSet || '1,428.54';
+      document.getElementById('liveVal').textContent = sys.liveVal || '32,147.80';
+      const prefix = String(sys.full3D || '519384').slice(0, -3) || '519';
+      const n3 = String(sys.last3D || '384').padStart(3, '0');
+      document.getElementById('res3DFull').innerHTML = prefix + '<span style="color:var(--green);">' + n3 + '</span>';
+      document.getElementById('res3DLast').textContent = n3;
+
+      renderGrid();
+      updateSelectedText();
+      renderResultHistory();
+      renderBetHistory();
+      renderWalletHistory();
+    }
+
+    window.switchTab = function(name, btn) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    };
+
+    window.setMode = function(m) {
+      mode = m;
+      selectedNums = [];
+      document.getElementById('mode2D').classList.toggle('active', m === '2D');
+      document.getElementById('mode3D').classList.toggle('active', m === '3D');
+      document.getElementById('search3DBox').style.display = m === '3D' ? 'block' : 'none';
+      document.getElementById('gridTitle').textContent = m === '2D' ? '2D ဂဏန်းရွေးရန် (00 - 99)' : '3D ဂဏန်းရွေးရန် (000 - 999)';
+      renderGrid();
+      updateSelectedText();
+    };
+
+    function isLocked(type, num) {
+      return (sys.lockedNums || []).includes(type + ':' + num);
+    }
+
+    window.renderGrid = function() {
+      const grid = document.getElementById('numGrid');
+      grid.innerHTML = '';
+      if (mode === '2D') {
+        for (let i = 0; i < 100; i++) {
+          const n = String(i).padStart(2, '0');
+          const locked = isLocked('2D', n);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'num-btn' + (locked ? ' locked' : selectedNums.includes(n) ? ' selected' : '');
+          b.textContent = locked ? n + '✕' : n;
+          b.disabled = locked;
+          b.onclick = () => toggleNum(n);
+          grid.appendChild(b);
+        }
+      } else {
+        const filter = (document.getElementById('input3D').value || '').trim();
+        let count = 0;
+        for (let i = 0; i < 1000; i++) {
+          const n = String(i).padStart(3, '0');
+          if (filter && !n.includes(filter)) continue;
+          if (!filter && ++count > 100) break;
+          const locked = isLocked('3D', n);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'num-btn' + (locked ? ' locked' : selectedNums.includes(n) ? ' selected' : '');
+          b.textContent = locked ? n + '✕' : n;
+          b.disabled = locked;
+          b.onclick = () => toggleNum(n);
+          grid.appendChild(b);
+        }
+      }
+    };
+
+    function toggleNum(n) {
+      if (isLocked(mode, n)) return;
+      if (selectedNums.includes(n)) selectedNums = selectedNums.filter(x => x !== n);
+      else selectedNums.push(n);
+      renderGrid();
+      updateSelectedText();
+    }
+
+    window.clearSelection = function() {
+      selectedNums = [];
+      renderGrid();
+      updateSelectedText();
+    };
+
+    window.setQuickAmount = function(val) {
+      document.getElementById('betAmount').value = val;
+      updateSelectedText();
+    };
+
+    window.updateSelectedText = function() {
+      document.getElementById('selectedCount').textContent = selectedNums.length;
+      document.getElementById('selectedList').textContent = selectedNums.length ? selectedNums.join(', ') : 'မရွေးရသေးပါ';
+      const amt = parseInt(document.getElementById('betAmount').value, 10) || 0;
+      document.getElementById('totalBetAmount').textContent = (amt * selectedNums.length).toLocaleString() + ' MMK';
+    };
+
+    function totalBetOnNumber(type, num) {
+      return (sys.bets || [])
+        .filter(b => b.type === type && b.num === num && b.status !== 'cancelled')
+        .reduce((sum, b) => sum + (b.amount || 0), 0);
+    }
+
+    window.placeBet = function() {
+      const p = getCurrentPlayer();
+      const amt = parseInt(document.getElementById('betAmount').value, 10);
+      if (!selectedNums.length) return showToast('ဂဏန်းအရင်ရွေးပါ', true);
+      if (!amt || amt < 100) return showToast('အနည်းဆုံး 100 MMK ထိုးပါ', true);
+
+      const cap = mode === '2D' ? (sys.perNumberLimit2D || 50000) : (sys.perNumberLimit3D || 20000);
+      for (const num of selectedNums) {
+        if (isLocked(mode, num)) return showToast(`${mode} ဂဏန်း ${num} ကို ပိတ်ထားပါသည်`, true);
+        if (totalBetOnNumber(mode, num) + amt > cap) return showToast(`${mode} ဂဏန်း ${num} Limit (${cap.toLocaleString()} MMK) ကျော်နေပါသည်`, true);
+      }
+
+      const total = amt * selectedNums.length;
+      if (total > (p.balance || 0)) return showToast('လက်ကျန်ငွေ မလုံလောက်ပါ', true);
+
+      p.balance -= total;
+      sys.bets = sys.bets || [];
+      selectedNums.forEach(num => {
+        sys.bets.unshift({
+          id: Date.now() + Math.random(),
+          playerPhone: p.phone,
+          playerName: p.name,
+          type: mode,
+          num,
+          amount: amt,
+          status: 'pending',
+          claimed: false,
+          date: todayISO(),
+          time: new Date().toLocaleTimeString()
+        });
+      });
+      selectedNums = [];
+      persistSystem();
+      renderAll();
+      showToast('ထိုးပြီးပါပြီ! (' + total.toLocaleString() + ' MMK)');
+    };
+
+    window.clearResultFilter = function() {
+      document.getElementById('resultDateFilter').value = '';
+      renderResultHistory();
+    };
+
+    window.renderResultHistory = function() {
+      const box = document.getElementById('resultHistoryList');
+      const filterDate = (document.getElementById('resultDateFilter').value || '').trim();
+      const sorted = [...(sys.resultHistory || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const list = filterDate ? sorted.filter(x => x.date === filterDate) : sorted;
+      if (!list.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:12px;">ရွေးထားသော ရက်စွဲအတွက် ထွက်ဂဏန်းမှတ်တမ်း မရှိပါ</div>';
+        return;
+      }
+      box.innerHTML = list.map(r => `
+        <div class="list-item">
+          <div class="row"><strong>📅 ${r.date}</strong><span class="badge badge-blue">မှတ်တမ်း</span></div>
+          <div class="res-grid">
+            <div class="res-pill"><span>12:01 PM</span><strong>${r.res1201 || '-'}</strong></div>
+            <div class="res-pill"><span>4:31 PM</span><strong>${r.res1631 || '-'}</strong></div>
+            <div class="res-pill"><span>3D</span><strong style="color:var(--green);">${r.res3D || '-'}</strong></div>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    window.claimSinglePrize = function(id) {
+      const p = getCurrentPlayer();
+      const b = (sys.bets || []).find(x => x.id === id && x.playerPhone === p.phone);
+      if (!b || b.status !== 'win' || b.claimed) return;
+      const prize = b.amount * (b.type === '2D' ? 85 : 500);
+      b.claimed = true;
+      p.balance = (p.balance || 0) + prize;
+      persistSystem();
+      renderAll();
+      showToast('ဆုငွေ ' + prize.toLocaleString() + ' MMK ရရှိပါပြီ!');
+    };
+
+    window.claimAllPrizes = function() {
+      const p = getCurrentPlayer();
+      let totalPrize = 0;
+      (sys.bets || []).forEach(b => {
+        if (b.playerPhone === p.phone && b.status === 'win' && !b.claimed) {
+          totalPrize += b.amount * (b.type === '2D' ? 85 : 500);
+          b.claimed = true;
+        }
+      });
+      if (!totalPrize) return showToast('ထုတ်ယူရန် ဆုငွေမရှိပါ', true);
+      p.balance = (p.balance || 0) + totalPrize;
+      persistSystem();
+      renderAll();
+      showToast('ဆုငွေ ' + totalPrize.toLocaleString() + ' MMK ရရှိပါပြီ!');
+    };
+
+    function renderBetHistory() {
+      const box = document.getElementById('betHistoryList');
+      const myBets = (sys.bets || []).filter(b => b.playerPhone === activePhone);
+      if (!myBets.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:14px;">ထိုးမှတ်တမ်း မရှိသေးပါ</div>';
+        return;
+      }
+      box.innerHTML = myBets.map(b => {
+        const prizeVal = b.amount * (b.type === '2D' ? 85 : 500);
+        const badge = b.status === 'win'
+          ? `<span class="badge badge-win">${b.claimed ? 'ထုတ်ပြီး' : 'ပေါက်သည် 🎉'}</span>`
+          : b.status === 'lose' ? '<span class="badge badge-lose">မပေါက်</span>' : '<span class="badge badge-pending">စောင့်ဆိုင်းဆဲ</span>';
+        const prizeText = b.status === 'win' ? ` • ဆုငွေ: ${prizeVal.toLocaleString()} MMK` : '';
+        const claimBtn = (b.status === 'win' && !b.claimed)
+          ? `<button type="button" class="btn btn-green btn-sm" onclick="claimSinglePrize(${b.id})">ထုတ်မည်</button>` : '';
+        return `<div class="list-item row">
+          <div><strong>[${b.type}] ${b.num}</strong> — ${b.amount.toLocaleString()} MMK<div style="font-size:11px;color:var(--muted);">${b.date ? b.date + ' • ' : ''}${b.time}${prizeText}</div></div>
+          <div class="row">${badge}${claimBtn}</div>
+        </div>`;
+      }).join('');
+    }
+
+    window.copyPhone = function() {
+      navigator.clipboard?.writeText(AGENT_ACCOUNT.phone);
+      showToast(AGENT_ACCOUNT.phone + ' ကို Copy ကူးပြီးပါပြီ');
+    };
+
+    window.submitWallet = function(type) {
+      const p = getCurrentPlayer();
+      const method = document.getElementById('walletMethod').value;
+      const phone = (document.getElementById('walletPhone').value || p.phone || '').trim();
+      const amount = parseInt(document.getElementById('walletAmount').value, 10);
+      if (!phone) return showToast('ဖုန်းနံပါတ် ထည့်ပါ', true);
+      if (!amount || amount < 1000) return showToast('အနည်းဆုံး 1,000 MMK ထည့်ပါ', true);
+      sys.walletLogs = sys.walletLogs || [];
+      if (type === 'deposit') {
+        sys.walletLogs.unshift({ id: Date.now(), playerPhone: p.phone, playerName: p.name, type: 'deposit', method, phone, amount, status: 'pending', date: todayISO(), time: new Date().toLocaleTimeString() });
+        persistSystem();
+        renderAll();
+        showToast('ငွေသွင်းတောင်းဆိုမှု ပို့ပြီးပါပြီ');
+      } else {
+        if (amount > (p.balance || 0)) return showToast('လက်ကျန်ငွေ မလုံလောက်ပါ', true);
+        p.balance -= amount;
+        sys.walletLogs.unshift({ id: Date.now(), playerPhone: p.phone, playerName: p.name, type: 'withdraw', method, phone, amount, status: 'pending', date: todayISO(), time: new Date().toLocaleTimeString() });
+        persistSystem();
+        renderAll();
+        showToast('ငွေထုတ်တောင်းဆိုမှု ပို့ပြီးပါပြီ');
+      }
+    };
+
+    function renderWalletHistory() {
+      const box = document.getElementById('walletHistoryList');
+      const myLogs = (sys.walletLogs || []).filter(w => w.playerPhone === activePhone);
+      if (!myLogs.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:14px;">ငွေစာရင်းမှတ်တမ်း မရှိသေးပါ</div>';
+        return;
+      }
+      box.innerHTML = myLogs.map(l => {
+        const statusLabel = l.status === 'paid' ? '<span class="badge badge-win">အတည်ပြုပြီး</span>'
+          : l.status === 'rejected' ? '<span class="badge badge-lose">ပယ်ဖျက်</span>' : '<span class="badge badge-pending">ဒိုင်းစစ်ဆေးဆဲ</span>';
+        return `<div class="list-item"><div class="row"><strong>${l.type === 'deposit' ? 'ငွေသွင်းတောင်းဆိုမှု' : 'ငွေထုတ်တောင်းဆိုမှု'} (${l.method})</strong>${statusLabel}</div><div style="font-size:12px;color:var(--muted);margin-top:2px;">${l.phone} • ${l.amount.toLocaleString()} MMK • ${l.date ? l.date + ' ' : ''}${l.time}</div></div>`;
+      }).join('');
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
